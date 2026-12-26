@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFC Kart</title>
+<style>
+:root{color-scheme:light dark}
+body{font:17px/1.5 system-ui,sans-serif;max-width:420px;margin:auto;padding:20px}
+input,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #8886}
+button{background:#4b35d6;color:#fff;border:0}
+#card{border:4px solid #0b7a53;border-radius:18px;padding:0 20px;margin:12px 0}
+</style>
+<h1>NFC Kart</h1>
+<input id="ad" placeholder="Ad Soyad">
+<input id="bilet" placeholder="Bilet türü (ör. VIP)">
+<input id="bakiye" placeholder="Bakiye (TL)" type="number">
+<button id="save">1. Kartı kaydet</button>
+<button id="read">2. Kartı okut</button>
+<p id="msg" aria-live="polite"></p>
+<section id="card" hidden><h2 id="vAd"></h2><p id="vBilet"></p><p id="vBakiye"></p><p id="vId"></p></section>
+<script>
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
+let mode='read', reader=null;
+function handle(e){
+  const id=e.serialNumber;
+  if(!id)return say('Kartın kimlik numarası alınamadı.');
+  try{
+    if(mode==='save'){
+      localStorage.setItem('kart:'+id,JSON.stringify({a:$('ad').value,b:$('bilet').value,k:$('bakiye').value}));
+      mode='read';
+      return say('Kaydedildi. Şimdi "Kartı okut"a basıp tekrar okutun.');
+    }
+    const d=JSON.parse(localStorage.getItem('kart:'+id));
+    $('card').hidden=!d;
+    if(!d)return say('Bu kart kayıtlı değil. Kimlik: '+id);
+    $('vAd').textContent=d.a; $('vBilet').textContent='Bilet: '+d.b;
+    $('vBakiye').textContent='Bakiye: '+d.k+' TL'; $('vId').textContent='Kart: '+id;
+    say('Kart tanındı.');
+  }catch(err){say('Kayıt hatası: '+err.message)}
+}
+async function start(m){
+  mode=m; $('card').hidden=true;
+  if(m==='save'&&!$('ad').value)return say('Önce ad yazın.');
+  if(!('NDEFReader' in window))return say('Android Chrome ile açın.');
+  say('Kartı telefonun arkasına tutun…');
+  if(reader)return;
+  try{
+    reader=new NDEFReader();
+    reader.onreading=handle;
+    reader.onreadingerror=()=>say('Telefon kartı gördü ama okuyamadı.');
+    await reader.scan();
+  }catch(err){reader=null;say('Açılamadı: '+err.message)}
+}
+$('save').onclick=()=>start('save');
+$('read').onclick=()=>start('read');
+</script>
+</html>
